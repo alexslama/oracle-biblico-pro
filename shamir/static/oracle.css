@@ -427,3 +427,8 @@ section {
         letter-spacing: 2px;
     }
 }
+
+.result-item p, blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+button:disabled { opacity: 0.5; cursor: wait; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--primary-green); outline-offset: 3px; }

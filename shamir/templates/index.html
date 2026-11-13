@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SHAMIR — Pesquisa com fontes</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='oracle.css') }}">
+  <script defer src="{{ url_for('static', filename='oracle.js') }}"></script>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <h1>SHAMIR</h1>
+    <p class="subtitle">Estudo bíblico com fontes locais e interpretações verificáveis</p>
+    <p id="status" role="status" aria-live="polite">Verificando configuração…</p>
+  </header>
+  <main class="main-content">
+    <section>
+      <h2 class="section-title">1. ADICIONE SUAS FONTES</h2>
+      <p>Importe textos que você tem direito de usar. As passagens recuperadas ficam visíveis em cada consulta.</p>
+      <form id="corpusForm" class="form-group">
+        <label for="corpusFile">Acervo em texto, Markdown ou JSONL (até 5 MiB)</label>
+        <input id="corpusFile" type="file" accept=".txt,.md,.jsonl" required>
+        <button class="btn-analyze" type="submit">INDEXAR FONTES</button>
+      </form>
+      <p id="corpusStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section class="input-section">
+      <h2 class="section-title">2. FAÇA SUA PERGUNTA</h2>
+      <form id="analysisForm" class="form-group">
+        <label for="queryInput">Pergunta de pesquisa</label>
+        <textarea id="queryInput" class="query-input" maxlength="{{ max_query_length }}" rows="4" required
+          placeholder="Ex.: Como as fontes disponíveis explicam João 1:1?"></textarea>
+        <button type="submit" class="btn-analyze">CONSULTAR FONTES</button>
+      </form>
+    </section>
+    <section id="errorSection" class="hidden" role="alert"><h2>Não foi possível concluir</h2><p id="errorMessage"></p></section>
+    <section id="resultsSection" class="results-section hidden" aria-live="polite">
+      <h2 class="section-title">RESULTADO DA PESQUISA</h2>
+      <button id="exportResult" type="button">BAIXAR PESQUISA EM JSON</button>
+      <div id="results" class="results-content"></div>
+    </section>
+  </main>
+  <footer class="footer"><p>Ferramenta experimental. Confira se cada fonte sustenta a interpretação apresentada.</p></footer>
+</div>
+</body>
+</html>

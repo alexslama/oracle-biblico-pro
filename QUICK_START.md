@@ -1,94 +1,75 @@
-# 🚀 Oracle Biblico PRO - QUICK START
+# Run a real local SHAMIR research session
 
-## UM COMANDO PARA DEPLOY COMPLETO
-
-Seu sistema está pronto! Execute isto no Terminal do seu Mac M1 Max:
-
-```bash
-bash <(curl -s https://raw.githubusercontent.com/alexslama/oracle-biblico-pro/main/DEPLOY_M1_MAC.sh)
-```
-
-OU, se preferir fazer manualmente:
+Requires Python 3.12+, Ollama running locally, and enough RAM for your chosen models.
+Run from the repository root:
 
 ```bash
-git clone https://github.com/alexslama/oracle-biblico-pro.git
-cd oracle-biblico-pro
-bash DEPLOY_M1_MAC.sh
-```
-
-## O que vai acontecer?
-
-O script `DEPLOY_M1_MAC.sh` executa automaticamente:
-
-1. ✅ Verifica Python 3.10+
-2. ✅ Clona o repositório
-3. ✅ Cria ambiente virtual
-4. ✅ Instala 30+ dependências
-5. ✅ Cria estrutura de diretórios
-6. ✅ Ativa otimizações Metal (M1 Max)
-7. ✅ Coleta textos bíblicos
-8. ✅ Prepara dados de treinamento
-9. ✅ Configura fine-tuning Llama3.1
-10. ✅ Constrói sistema RAG
-
-**Tempo estimado: 15-20 minutos**
-
-## Após o Deployment
-
-```bash
-# Ativar ambiente (sempre que abrir novo terminal)
-cd oracle-biblico-pro
+bash setup.sh
 source venv/bin/activate
-
-# Executar análise bíblica
-python3 scripts/analysis_pipeline.py "Profecia sobre cometa na biblia"
-
-# Ver resultados
-cat outputs/analysis_results.json | python3 -m json.tool
+cp .env.example .env  # only when you have no existing .env
 ```
 
-## Arquivos Principais
+In `.env`, set `SHAMIR_ENABLE_RAG=1` and `SHAMIR_ENABLE_LLM=1`. Download the
+configured embedding and generation models, then verify them:
 
-| Arquivo | Função |
-|---------|--------|
-| `DEPLOY_M1_MAC.sh` | Script de deployment automático |
-| `setup.sh` | Configuração manual do ambiente |
-| `requirements.txt` | Dependências Python (30+ pacotes) |
-| `scripts/collect_data.py` | Coleta textos bíblicos |
-| `scripts/prepare_training_data.py` | Prepara dados em formato JSONL |
-| `scripts/finetune_llama.py` | Configura fine-tuning Llama3.1 |
-| `scripts/build_rag.py` | Constrói sistema RAG com FAISS |
-| `scripts/analysis_pipeline.py` | Análise de 5 camadas (seu Oracle) |
+```bash
+ollama pull nomic-embed-text
+ollama pull llama3.1
+shamir doctor --strict
+shamir build-rag --input data/demo_corpus.jsonl
+shamir serve
+```
+
+Open http://127.0.0.1:5000. Ask “What does the demo corpus say about Torah?”
+The bundled notes demonstrate the software; they are not a scholarly corpus.
+Import your own authorized `.txt`, `.md`, or `.jsonl` files through the interface
+(up to 5 MiB each), or index larger files with the CLI:
+
+```bash
+shamir build-rag --input /path/to/sources.jsonl
+shamir analyze "What do the sources say about this passage?"
+shamir evaluate --input outputs/analysis_results.json
+```
+
+JSONL records contain a string `text` and an optional object `metadata`. Preserve
+book, passage, author, edition, license and provenance there. Long records become
+overlapping chunks with source filename, record line and exact character offsets.
+Repeat imports of identical chunks are idempotent. Imports add/update chunks;
+they do not remove older revisions. Use a fresh `SHAMIR_COLLECTION` for a replacement
+corpus or a different embedding model, then restart the server.
+
+## Reading the result
+
+- `complete`: all sections generated and citation labels checked. Semantic accuracy still needs human review.
+- `needs_review`: citations are missing/invalid; uncited layers cannot feed the synthesis.
+- `retrieval_only`: real sources retrieved, generation explicitly disabled.
+- `no_sources`: no passages passed retrieval, so interpretation is withheld.
+- `failed`: local generation did not complete; inspect warnings and model availability.
+
+The UI shows the actual passages and metadata, and exports the complete research
+bundle as JSON. Each run is saved separately; `analysis_results.json` is atomically
+replaced as a convenience pointer to the latest run. Bundles include source-text
+hashes, timestamps, model names and citation checks. Keep outputs private when the
+corpus contains private information.
 
 ## Troubleshooting
 
-**Python não encontrado**
-```bash
-brew install python@3.10
-```
+`shamir doctor --strict` exits nonzero if either configured model is absent or the
+Ollama service is unreachable. It checks installed model names, not answer quality.
+The API health endpoint reports configuration and document count, not model liveness.
+An enabled but unavailable retriever is reported in startup warnings.
 
-**Permissão negada no script**
-```bash
-chmod +x DEPLOY_M1_MAC.sh
-bash DEPLOY_M1_MAC.sh
-```
+`SHAMIR_MODEL_TIMEOUT` bounds each model request (180 seconds by default).
+`SHAMIR_TOP_K` requests up to eight chunks. Generation uses an 8192-token context
+and at most 512 output tokens per section. `SHAMIR_MAX_DISTANCE` filters cosine
+distances (default 0.55); calibrate this against labeled questions from your corpus.
+This filter is a relevance heuristic, not proof of factual support.
 
-**Llama3.1 não carrega**
-```bash
-brew install ollama
-ollama pull llama3.1
-```
+Use `SHAMIR_LLM_MODEL` to choose another installed Ollama chat model. A tiny model
+can exercise the pipeline but may fail language, evidence and citation instructions.
+Use a stronger model and measured examples before trusting research output.
 
-## Status do Deployment
-
-✅ **Repositório GitHub**: https://github.com/alexslama/oracle-biblico-pro
-
-✅ **Todos os arquivos**: README + Scripts + Requirements + Deploy Automation
-
-✅ **Otimizado para**: MacBook M1 Max com 64GB RAM
-
-✅ **Funcionalidade**: 5-layer biblical analysis pipeline
-
----
-
-**Pronto para começar? Execute o comando acima e seu Oracle Biblico PRO estará operacional em 20 minutos! 🎉**
+The server binds to localhost and has no user authentication. It is intended for
+single-user local research. Shared hosting requires a separate authentication and
+deployment design. No model, corpus or answer is uploaded by SHAMIR's default local
+configuration. Changing `OLLAMA_HOST` changes where model requests are sent.

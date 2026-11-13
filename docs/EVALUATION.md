@@ -62,3 +62,15 @@ Planned work includes:
 - regression benchmarks across embedding and generation providers.
 
 All future metrics should preserve the same rule: **state exactly what a metric measures and what it does not measure.**
+
+## Completion states
+
+An evaluation with no generated sections or no retrieved sources does not pass.
+The pipeline checks the four generated layers before synthesis; missing or invalid
+citations withhold synthesis and mark the run `needs_review`. Model errors and
+truncated output are failures, not successfully completed analyses. The benchmark
+counts actual generated syntheses rather than an enabled generation flag.
+
+The cosine-distance filter is only a retrieval heuristic. Correct citation labels
+do not establish that the passages entail the generated claims. Human review and
+labeled domain benchmarks remain necessary.

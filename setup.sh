@@ -26,13 +26,13 @@ fi
 # shellcheck disable=SC1091
 source venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -e .
 
 mkdir -p data/vector_db outputs logs
 
 echo
 echo "Base installation complete."
-echo "Run: source venv/bin/activate && python3 app.py"
+echo "Run: source venv/bin/activate && shamir serve"
 echo
 
 if command -v ollama >/dev/null 2>&1; then

@@ -22,6 +22,17 @@ The project focuses on:
 - Apple Silicon-friendly development;
 - open collaboration around evaluation and hallucination reduction.
 
+## Working research flow
+
+Run `shamir serve` after following [QUICK_START.md](QUICK_START.md). The Portuguese
+interface imports local TXT/Markdown/JSONL corpora, displays recovered passages and
+metadata beside the analysis, and exports a complete JSON research bundle.
+
+Queries with no retrieved evidence produce `no_sources`, never an invented
+interpretation. Missing or invalid layer citations block synthesis and produce
+`needs_review`. Citation-label validation still does not prove semantic support.
+Run `shamir doctor --strict` to check local model availability before starting.
+
 ## Current capabilities
 
 ### Flask API
@@ -90,7 +101,7 @@ Result -> JSON response + outputs/analysis_results.json
 ## Tech stack
 
 - Python 3.12+
-- Flask + Flask-CORS
+- Flask (same-origin local interface)
 - Ollama
 - ChromaDB
 - python-dotenv
@@ -113,7 +124,7 @@ Open:
 http://127.0.0.1:5000
 ```
 
-Base mode starts without requiring Ollama. Generation-dependent layers return transparent placeholders instead of pretending that model-backed analysis happened.
+Without local sources, analysis is withheld with an explicit `no_sources` state. Retrieval-only mode can inspect evidence without enabling a generator.
 
 For a shorter walkthrough, see [QUICK_START.md](QUICK_START.md).
 

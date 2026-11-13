@@ -9,44 +9,50 @@ for downstream benchmarking.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Iterable, List, Set
+from collections.abc import Iterable
+from typing import Any
 
 CITATION_RE = re.compile(r"\[(S\d+)\]")
 
 
-def _generated_sections(result: Dict[str, Any]) -> Iterable[Dict[str, Any]]:
+def _generated_sections(result: dict[str, Any]) -> Iterable[dict[str, Any]]:
     for layer in result.get("analysis_layers") or []:
         if layer.get("status") == "generated":
-            yield {"name": str(layer.get("name") or "layer"), "content": str(layer.get("content") or "")}
+            yield {
+                "name": str(layer.get("name") or "layer"),
+                "content": str(layer.get("content") or ""),
+            }
 
     synthesis = result.get("synthesis") or {}
     if synthesis.get("status") == "generated":
         yield {"name": "synthesis", "content": str(synthesis.get("content") or "")}
 
 
-def evaluate_result(result: Dict[str, Any]) -> Dict[str, Any]:
+def evaluate_result(result: dict[str, Any]) -> dict[str, Any]:
     """Evaluate citation-label integrity for one SHAMIR result.
 
     The returned metrics intentionally avoid claiming that a citation proves a
     sentence. They only establish whether labels are valid and whether generated
     sections cite retrieved sources at all.
     """
-    valid_labels: Set[str] = {
+    valid_labels: set[str] = {
         str(source.get("label"))
         for source in (result.get("sources") or [])
         if source.get("label")
     }
 
-    all_citations: List[str] = []
-    invalid_citations: Set[str] = set()
-    cited_valid_labels: Set[str] = set()
-    generated_without_citations: List[str] = []
-    sections: List[Dict[str, Any]] = []
+    all_citations: list[str] = []
+    invalid_citations: set[str] = set()
+    cited_valid_labels: set[str] = set()
+    generated_without_citations: list[str] = []
+    sections: list[dict[str, Any]] = []
 
     for section in _generated_sections(result):
         citations = CITATION_RE.findall(section["content"])
         all_citations.extend(citations)
-        section_invalid = sorted({label for label in citations if label not in valid_labels})
+        section_invalid = sorted(
+            {label for label in citations if label not in valid_labels}
+        )
         invalid_citations.update(section_invalid)
         section_valid = sorted({label for label in citations if label in valid_labels})
         cited_valid_labels.update(section_valid)
@@ -62,7 +68,9 @@ def evaluate_result(result: Dict[str, Any]) -> Dict[str, Any]:
         )
 
     total_citations = len(all_citations)
-    valid_citation_occurrences = sum(1 for label in all_citations if label in valid_labels)
+    valid_citation_occurrences = sum(
+        1 for label in all_citations if label in valid_labels
+    )
     citation_validity = (
         valid_citation_occurrences / total_citations if total_citations else None
     )
@@ -79,7 +87,10 @@ def evaluate_result(result: Dict[str, Any]) -> Dict[str, Any]:
         "citation_validity": citation_validity,
         "source_coverage": source_coverage,
         "sections": sections,
-        "passed": not invalid_citations and not generated_without_citations,
+        "passed": bool(sections)
+        and bool(valid_labels)
+        and not invalid_citations
+        and not generated_without_citations,
         "note": (
             "This evaluator validates citation-label integrity only; it does not prove "
             "that cited text semantically supports each generated claim."

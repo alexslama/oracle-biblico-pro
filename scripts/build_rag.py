@@ -6,9 +6,9 @@ from __future__ import annotations
 import argparse
 
 try:
-    from .rag_store import ChromaRAGStore, load_jsonl_documents
+    from .rag_store import ChromaRAGStore
 except ImportError:  # Support direct execution: python scripts/build_rag.py
-    from rag_store import ChromaRAGStore, load_jsonl_documents
+    from rag_store import ChromaRAGStore
 
 
 def build_index(
@@ -17,7 +17,9 @@ def build_index(
     collection: str,
     embedding_model: str,
 ) -> int:
-    documents = load_jsonl_documents(input_path)
+    from shamir.corpus import load_corpus
+
+    documents = load_corpus(input_path)
     if not documents:
         print(f"No indexable documents found in {input_path}")
         return 0

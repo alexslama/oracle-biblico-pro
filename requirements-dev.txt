@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=7.4,<9.0
+ruff>=0.9,<1.0
+build>=1.2,<2.0

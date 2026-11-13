@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any
 
 
 class OllamaEmbedder:
@@ -25,33 +27,23 @@ class OllamaEmbedder:
             return response.get(key)
         return getattr(response, key, None)
 
-    def embed(self, texts: Sequence[str]) -> List[List[float]]:
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
         if not texts:
             return []
 
         import ollama  # Lazy import: optional unless RAG is enabled.
 
-        # Newer Ollama Python clients support batched `embed`.
-        if hasattr(ollama, "embed"):
-            response = ollama.embed(model=self.model, input=list(texts))
-            vectors = self._value(response, "embeddings")
-            if vectors:
-                return [list(vector) for vector in vectors]
-
-        # Compatibility path for clients exposing `embeddings` per prompt.
-        vectors: List[List[float]] = []
-        for text in texts:
-            response = ollama.embeddings(model=self.model, prompt=text)
-            vector = self._value(response, "embedding")
-            if not vector:
-                raise RuntimeError("Ollama did not return an embedding vector")
-            vectors.append(list(vector))
-        return vectors
+        client = ollama.Client(timeout=float(os.getenv("SHAMIR_MODEL_TIMEOUT", "180")))
+        response = client.embed(model=self.model, input=list(texts))
+        vectors = self._value(response, "embeddings")
+        if not vectors or len(vectors) != len(texts) or any(not v for v in vectors):
+            raise RuntimeError("Ollama returned incomplete embedding vectors")
+        return [list(vector) for vector in vectors]
 
 
-def _normalize_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+def _normalize_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
     """Convert metadata to scalar values accepted by ChromaDB."""
-    normalized: Dict[str, Any] = {}
+    normalized: dict[str, Any] = {}
     for key, value in metadata.items():
         if value is None:
             continue
@@ -62,13 +54,13 @@ def _normalize_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
     return normalized
 
 
-def load_jsonl_documents(path: str | Path) -> List[Dict[str, Any]]:
+def load_jsonl_documents(path: str | Path) -> list[dict[str, Any]]:
     """Load records with `text` plus optional `metadata` from a JSONL file."""
     source_path = Path(path)
     if not source_path.exists():
         raise FileNotFoundError(f"Input dataset not found: {source_path}")
 
-    documents: List[Dict[str, Any]] = []
+    documents: list[dict[str, Any]] = []
     with source_path.open("r", encoding="utf-8") as handle:
         for line_number, raw_line in enumerate(handle, start=1):
             raw_line = raw_line.strip()
@@ -79,7 +71,13 @@ def load_jsonl_documents(path: str | Path) -> List[Dict[str, Any]]:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
 
-            text = str(record.get("text", "")).strip()
+            if not isinstance(record, dict) or not isinstance(
+                record.get("text", ""), str
+            ):
+                raise ValueError(f"Expected a text record on line {line_number}")
+            if not isinstance(record.get("metadata", {}), dict):
+                raise ValueError(f"Expected metadata object on line {line_number}")
+            text = record.get("text", "").strip()
             if not text:
                 continue
 
@@ -102,7 +100,7 @@ class ChromaRAGStore:
         persist_dir: str | Path = "data/vector_db",
         collection_name: str = "shamir_sources",
         embedding_model: str = "nomic-embed-text",
-        embedder: Optional[Any] = None,
+        embedder: Any | None = None,
     ) -> None:
         import chromadb  # Lazy import: optional unless RAG is enabled.
 
@@ -113,36 +111,55 @@ class ChromaRAGStore:
         self.client = chromadb.PersistentClient(path=str(self.persist_dir))
         self.collection = self.client.get_or_create_collection(
             name=collection_name,
-            metadata={"hnsw:space": "cosine"},
+            metadata={"hnsw:space": "cosine", "embedding_model": embedding_model},
         )
 
+        stored_model = (self.collection.metadata or {}).get("embedding_model")
+        if stored_model is None and self.count():
+            raise ValueError(
+                "Existing collection has no embedding model provenance; use a new collection."
+            )
+        if stored_model and stored_model != embedding_model:
+            raise ValueError(
+                "Embedding model differs from the existing collection; use a new collection."
+            )
+
     @staticmethod
-    def _document_id(text: str, metadata: Dict[str, Any]) -> str:
+    def _document_id(text: str, metadata: dict[str, Any]) -> str:
         material = text + json.dumps(metadata, ensure_ascii=False, sort_keys=True)
         return hashlib.sha256(material.encode("utf-8")).hexdigest()[:24]
 
     def count(self) -> int:
         return int(self.collection.count())
 
-    def index_documents(self, documents: Iterable[Dict[str, Any]]) -> int:
+    def index_documents(self, documents: Iterable[dict[str, Any]]) -> int:
         records = [doc for doc in documents if str(doc.get("text", "")).strip()]
         if not records:
             return 0
 
-        texts = [str(doc["text"]).strip() for doc in records]
-        metadatas = [_normalize_metadata(dict(doc.get("metadata") or {})) for doc in records]
-        ids = [self._document_id(text, metadata) for text, metadata in zip(texts, metadatas)]
-        embeddings = self.embedder.embed(texts)
+        # Deduplicate before upsert and bound embedding requests for large corpora.
+        unique = {}
+        for doc in records:
+            text = doc["text"].strip()
+            metadata = _normalize_metadata(dict(doc.get("metadata") or {}))
+            metadata.setdefault("source", "user-corpus")
+            unique[self._document_id(text, metadata)] = (text, metadata)
+        items = list(unique.items())
+        for start in range(0, len(items), 32):
+            batch = items[start : start + 32]
+            texts = [item[1][0] for item in batch]
+            embeddings = self.embedder.embed(texts)
+            if len(embeddings) != len(batch) or any(not v for v in embeddings):
+                raise ValueError("Embedding provider returned an incomplete batch")
+            self.collection.upsert(
+                ids=[item[0] for item in batch],
+                documents=texts,
+                metadatas=[item[1][1] for item in batch],
+                embeddings=embeddings,
+            )
+        return len(items)
 
-        self.collection.upsert(
-            ids=ids,
-            documents=texts,
-            metadatas=metadatas,
-            embeddings=embeddings,
-        )
-        return len(records)
-
-    def retrieve(self, query: str, n_results: int = 5) -> List[Dict[str, Any]]:
+    def retrieve(self, query: str, n_results: int = 5) -> list[dict[str, Any]]:
         query = query.strip()
         if not query or self.count() == 0:
             return []
@@ -160,7 +177,7 @@ class ChromaRAGStore:
         metadatas = (result.get("metadatas") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
 
-        sources: List[Dict[str, Any]] = []
+        sources: list[dict[str, Any]] = []
         for index, source_id in enumerate(ids):
             sources.append(
                 {

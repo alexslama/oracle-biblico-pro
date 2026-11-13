@@ -28,3 +28,9 @@ static/audio/*.wav
 .DS_Store
 .vscode/
 .idea/
+
+# Package builds and formatter cache
+build/
+dist/
+*.egg-info/
+.ruff_cache/

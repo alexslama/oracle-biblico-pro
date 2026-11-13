@@ -1,4 +1,4 @@
-import app as app_module
+import shamir.web as app_module
 
 
 class FakePipeline:

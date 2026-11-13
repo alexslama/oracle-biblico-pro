@@ -11,16 +11,16 @@ import argparse
 import json
 import platform
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from scripts.analysis_pipeline import BiblicalAnalysisPipeline
 from shamir.evaluation import evaluate_result
 
 
-def load_questions(path: Path) -> List[Dict[str, Any]]:
-    questions: List[Dict[str, Any]] = []
+def load_questions(path: Path) -> list[dict[str, Any]]:
+    questions: list[dict[str, Any]] = []
     with path.open("r", encoding="utf-8") as handle:
         for line_number, raw in enumerate(handle, start=1):
             raw = raw.strip()
@@ -36,19 +36,19 @@ def load_questions(path: Path) -> List[Dict[str, Any]]:
     return questions
 
 
-def run_benchmark(question_path: Path, output_path: Path) -> Dict[str, Any]:
+def run_benchmark(question_path: Path, output_path: Path) -> dict[str, Any]:
     questions = load_questions(question_path)
     run_dir = output_path.parent / "benchmark-results"
     pipeline = BiblicalAnalysisPipeline(results_dir=run_dir)
 
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     generated_count = 0
     passed_count = 0
 
     for item in questions:
         result = pipeline.analyze(str(item["question"]))
         evaluation = evaluate_result(result)
-        if result.get("mode", {}).get("generation_enabled"):
+        if result.get("synthesis", {}).get("status") == "generated":
             generated_count += 1
         if evaluation.get("passed"):
             passed_count += 1
@@ -58,7 +58,9 @@ def run_benchmark(question_path: Path, output_path: Path) -> Dict[str, Any]:
                 "question": item["question"],
                 "topics": item.get("topics") or [],
                 "mode": result.get("mode"),
-                "source_labels": [source.get("label") for source in result.get("sources") or []],
+                "source_labels": [
+                    source.get("label") for source in result.get("sources") or []
+                ],
                 "warnings": result.get("warnings") or [],
                 "evaluation": evaluation,
             }
@@ -66,7 +68,7 @@ def run_benchmark(question_path: Path, output_path: Path) -> Dict[str, Any]:
 
     report = {
         "benchmark_scope": "demo_question_set_and_citation_label_integrity",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "environment": {
             "python": sys.version.split()[0],
             "platform": platform.platform(),
@@ -83,7 +85,9 @@ def run_benchmark(question_path: Path, output_path: Path) -> Dict[str, Any]:
         ],
     }
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    output_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     return report
 
 
@@ -94,12 +98,17 @@ def main() -> int:
     args = parser.parse_args()
 
     report = run_benchmark(Path(args.questions), Path(args.output))
-    print(json.dumps({
-        "question_count": report["question_count"],
-        "generation_enabled_runs": report["generation_enabled_runs"],
-        "deterministic_checks_passed": report["deterministic_checks_passed"],
-        "output": args.output,
-    }, indent=2))
+    print(
+        json.dumps(
+            {
+                "question_count": report["question_count"],
+                "generation_enabled_runs": report["generation_enabled_runs"],
+                "deterministic_checks_passed": report["deterministic_checks_passed"],
+                "output": args.output,
+            },
+            indent=2,
+        )
+    )
     return 0
 
 

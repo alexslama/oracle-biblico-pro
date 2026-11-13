@@ -11,8 +11,8 @@ This roadmap describes intended engineering work, not promises of delivery dates
 - [x] Deterministic citation-label integrity evaluator
 - [x] Automated tests and GitHub Actions CI
 - [x] Corpus provenance/licensing guidance
-- [ ] Fixed benchmark question set and benchmark runner
-- [ ] Machine-readable run manifest with model/environment metadata
+- [x] Fixed demo benchmark question set and benchmark runner
+- [x] Machine-readable run manifest with model/environment metadata
 
 ## v0.4 — Retrieval and citation evaluation
 
@@ -38,7 +38,7 @@ This roadmap describes intended engineering work, not promises of delivery dates
 - [ ] Corpus validation command
 - [ ] Provenance/schema validation
 - [ ] Duplicate and near-duplicate detection
-- [ ] Chunking strategies with stable source locators
+- [x] Bounded text chunking with stable source locators
 - [ ] Public-domain / permissively licensed example corpus workflow
 - [ ] Corpus manifest and hashing tools
 
@@ -48,7 +48,7 @@ This roadmap describes intended engineering work, not promises of delivery dates
 - [ ] Human review rubric for linguistic claims
 - [ ] Explicit separation of evidence, interpretation, and tradition
 - [ ] Review annotations stored alongside generated results
-- [ ] Exportable research bundles containing question, sources, model metadata, output, and evaluation
+- [x] Exportable research bundles containing question, sources, model metadata, output, and evaluation
 
 ## v1.0 — Stable open-source library
 

@@ -38,6 +38,14 @@ jobs:
           SHAMIR_ENABLE_LLM: "0"
         run: shamir doctor
 
+      - name: Check web JavaScript syntax
+        run: node --check shamir/static/oracle.js
+
+      - name: Build wheel and verify bundled interface
+        run: |
+          python -m build --wheel
+          python -c "import glob,zipfile; z=zipfile.ZipFile(glob.glob('dist/*.whl')[0]); assert {'shamir/templates/index.html', 'shamir/static/oracle.js', 'shamir/static/oracle.css'} <= set(z.namelist())"
+
       - name: Run tests
         env:
           PYTHONPATH: ${{ github.workspace }}
